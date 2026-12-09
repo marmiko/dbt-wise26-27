@@ -1,7 +1,9 @@
 package de.tuberlin.dima.dbt.exercises.bplustree;
 
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.LinkedList;
+import java.util.Objects;
 
 /**
  * Implementation of a B+ tree.
@@ -35,12 +37,27 @@ public class BPlusTree {
                 parents.push(innerNode);
             }
             // TODO: traverse inner nodes to find leaf node
+
+
             return null;
         }
     }
 
     private String lookupInLeafNode(Integer key, LeafNode node) {
-        // TODO: lookup value in leaf node
+        final String[] valuesInNode = node.getValues();
+        final Integer[] keysInNode = node.getKeys();
+        if (keysInNode != null) {
+            for (int i=0; i< keysInNode.length; i++) {
+                if (keysInNode[i] > key) {
+                    return null;
+                }
+
+                if (Objects.equals(keysInNode[i], key)) {
+                    return valuesInNode[i];
+                }
+            }
+        }
+
         return null;
     }
 
