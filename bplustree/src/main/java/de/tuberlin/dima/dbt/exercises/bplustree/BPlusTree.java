@@ -36,18 +36,44 @@ public class BPlusTree {
             if (parents != null) {
                 parents.push(innerNode);
             }
-            // TODO: traverse inner nodes to find leaf node
 
+            final Node[] children = ((InnerNode) node).getChildren();
 
-            return null;
+            if (children == null) {
+                return null;
+            }
+
+            final Integer[] keysInNode = node.getKeys();
+
+            int index = 0;
+            for (int i=0; i<keysInNode.length; i++) {
+                Integer currentKey = keysInNode[index];
+
+                if (currentKey == null) {
+                    break;
+                }
+
+                if (key < currentKey) {
+                    return findLeafNode(key, children[index], parents);
+                }
+
+                index++;
+
+            }
+
+            return findLeafNode(key, children[index], parents);
         }
     }
 
     private String lookupInLeafNode(Integer key, LeafNode node) {
+        if (node == null) {
+            return null;
+        }
+
         final String[] valuesInNode = node.getValues();
         final Integer[] keysInNode = node.getKeys();
         if (keysInNode != null) {
-            for (int i=0; i< keysInNode.length; i++) {
+            for (int i=0; i< keysInNode.length && keysInNode[i] != null; i++) {
                 if (keysInNode[i] > key) {
                     return null;
                 }

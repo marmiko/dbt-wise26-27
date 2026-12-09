@@ -64,6 +64,52 @@ public class BPlusTreeTest {
         assertThat(value, is(nullValue()));
     }
 
+    @Test
+    public void lookupInEmptyTree() {
+        tree = newEmptyTree();
+        assertThat(tree.lookup(1), is(nullValue()));          // currently NPE
+    }
+
+    @Test
+    public void lookupKeyLargerThanAllInPartialLeaf() {
+        tree = newTree(newLeaf(keys(1, 3), values("a", "c")));
+        assertThat(tree.lookup(5), is(nullValue()));          // currently NPE
+    }
+
+    @Test
+    public void lookupKeySmallerThanAllInLeaf() {
+        tree = newTree(newLeaf(keys(5, 7), values("e", "g")));
+        assertThat(tree.lookup(1), is(nullValue()));
+    }
+
+    @Test
+    public void lookupFirstAndLastKeyInFullLeaf() {
+        tree = newTree(newLeaf(keys(1, 2, 3, 4), values("a", "b", "c", "d")));
+        assertThat(tree.lookup(1), is("a"));
+        assertThat(tree.lookup(4), is("d"));
+        assertThat(tree.lookup(5), is(nullValue()));          // past the last key in a full leaf
+    }
+
+    @Test
+    public void lookupLargeKeysUsesEqualsNotIdentity() {
+        // Integers above 127 aren't cached, so this catches a regression to ==
+        tree = newTree(newLeaf(keys(1000, 2000), values("x", "y")));
+        assertThat(tree.lookup(1000), is("x"));
+        assertThat(tree.lookup(2000), is("y"));
+    }
+
+    @Test
+    public void lookupNegativeAndExtremeKeys() {
+        tree = newTree(newNode(keys(0),
+                nodes(newLeaf(keys(Integer.MIN_VALUE, -3), values("min", "m3")),
+                        newLeaf(keys(0, Integer.MAX_VALUE), values("zero", "max")))));
+        assertThat(tree.lookup(Integer.MIN_VALUE), is("min"));
+        assertThat(tree.lookup(-3), is("m3"));
+        assertThat(tree.lookup(0), is("zero"));                // the separator itself goes right
+        assertThat(tree.lookup(Integer.MAX_VALUE), is("max"));
+        assertThat(tree.lookup(-1), is(nullValue()));
+    }
+
     ///// Insertion tests
 
     @Test
