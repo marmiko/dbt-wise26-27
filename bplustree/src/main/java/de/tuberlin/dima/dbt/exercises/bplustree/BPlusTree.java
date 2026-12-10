@@ -26,10 +26,9 @@ import java.util.Objects;
 public class BPlusTree {
 
 
-    ///// Implement these methods
+    /// // Implement these methods
 
-    private LeafNode findLeafNode(Integer key, Node node,
-                                  Deque<InnerNode> parents) {
+    private LeafNode findLeafNode(Integer key, Node node, Deque<InnerNode> parents) {
         if (node instanceof LeafNode) {
             return (LeafNode) node;
         } else {
@@ -47,7 +46,7 @@ public class BPlusTree {
             final Integer[] keysInNode = node.getKeys();
 
             int index = 0;
-            for (int i=0; i<keysInNode.length; i++) {
+            for (int i = 0; i < keysInNode.length; i++) {
                 Integer currentKey = keysInNode[index];
 
                 if (currentKey == null) {
@@ -74,7 +73,7 @@ public class BPlusTree {
         final String[] valuesInNode = node.getValues();
         final Integer[] keysInNode = node.getKeys();
         if (keysInNode != null) {
-            for (int i=0; i< keysInNode.length && keysInNode[i] != null; i++) {
+            for (int i = 0; i < keysInNode.length && keysInNode[i] != null; i++) {
                 if (keysInNode[i] > key) {
                     return null;
                 }
@@ -88,27 +87,7 @@ public class BPlusTree {
         return null;
     }
 
-    /**
-     * Traverse the B+ tree to find the leaf that should contain the key.
-     * Manipulate the leaf (lookup the value, insert the key/value pair, or delete the key/value pair).
-     * Propagate changes up the tree if necessary.
-     *
-     * Any node
-     * Insert key i into full node N with capacity n (n is always even).
-     * Virtually insert the key—the node now has n+1 keys (odd number).
-     * Split the node:
-     * First n/2 keys → left node
-     * Last n/2 keys → right node
-     * Middle key m → parent node
-     * The resulting tree maintains the B+ tree property: all keys in child nodes are sorted, and keys in the left child are less than the parent key, while keys in the right child are greater than or equal to it.
-     * Special handling for leaves
-     * The B+ tree requires that every key exists in a leaf node.
-     * Therefore, the middle key m is also inserted as the first key in the right leaf (duplicated).
-     */
-
-    private void insertIntoLeafNode(Integer key, String value,
-                                    LeafNode node, Deque<InnerNode> parents) {
-        // TODO: insert value into leaf node (and propagate changes up)
+    private void insertIntoLeafNode(Integer key, String value, LeafNode node, Deque<InnerNode> parents) {
         if (hasFreePlace(node)) {
             insertAndSortArraysInLeafNode(key, value, node);
         } else {
@@ -116,18 +95,17 @@ public class BPlusTree {
             String[] virtualStringArray = Arrays.copyOf(node.getValues(), capacity + 1);
 
             // First we simply insert the new values into the intermediate virtual leaf arrays (bigger by one slot)
-            insertAndSortArraysInLeafNode(key, value,virtualKeysArray, virtualStringArray);
+            insertAndSortArraysInLeafNode(key, value, virtualKeysArray, virtualStringArray);
 
             int mid = capacity / 2;
 
             // Perform a split
             // First n/2 keys → left node
-
             node.setKeys(Arrays.copyOfRange(virtualKeysArray, 0, mid));
             node.setValues(Arrays.copyOfRange(virtualStringArray, 0, mid));
 
             // Last n/2 keys → right node
-            LeafNode right  = new LeafNode(capacity);
+            LeafNode right = new LeafNode(capacity);
             right.setKeys(Arrays.copyOfRange(virtualKeysArray, mid, capacity + 1));
             right.setValues(Arrays.copyOfRange(virtualStringArray, mid, capacity + 1));
 
@@ -140,19 +118,15 @@ public class BPlusTree {
 
     private void propagateChanges(Integer key, Node left, Node newChild, Deque<InnerNode> parents) {
         if (parents.isEmpty()) {
-            root = new InnerNode(
-                    new Integer[] {key},
-                    new Node[] {left, newChild},
-                    capacity);
+            root = new InnerNode(new Integer[]{key}, new Node[]{left, newChild}, capacity);
             return;
         }
-
 
         InnerNode node = parents.pop();
 
         if (hasFreePlace(node)) {
             insertAndSortArrayInInnerNode(key, newChild, node);
-        } else{
+        } else {
             Integer[] virtualKeysArray = Arrays.copyOf(node.getKeys(), capacity + 1);
             Node[] virtualChildrenArray = Arrays.copyOf(node.getChildren(), capacity + 2);
 
@@ -164,20 +138,16 @@ public class BPlusTree {
             // Perform a split
             // First n/2 keys → left node
             node.setKeys(Arrays.copyOfRange(virtualKeysArray, 0, mid));
-            node.setChildren(Arrays.copyOfRange(virtualChildrenArray, 0, mid+1));
+            node.setChildren(Arrays.copyOfRange(virtualChildrenArray, 0, mid + 1));
 
             // Last n/2 keys → right node
             // The middle key is not kept, it simply moves up
-            InnerNode right  = new InnerNode(capacity);
-            right.setKeys(Arrays.copyOfRange(virtualKeysArray, mid+1, capacity + 1));
-            right.setChildren(Arrays.copyOfRange(virtualChildrenArray, mid+1, capacity + 2));
+            InnerNode right = new InnerNode(capacity);
+            right.setKeys(Arrays.copyOfRange(virtualKeysArray, mid + 1, capacity + 1));
+            right.setChildren(Arrays.copyOfRange(virtualChildrenArray, mid + 1, capacity + 2));
 
             propagateChanges(virtualKeysArray[mid], node, right, parents);
         }
-
-
-
-
     }
 
     private boolean hasFreePlace(Node node) {
@@ -224,7 +194,7 @@ public class BPlusTree {
 
         // Make space for the new key by moving the remaining part of array by one spot:
         System.arraycopy(keys, pos, keys, pos + 1, numKeys - pos);
-        System.arraycopy(children, pos + 1, children, pos + 2, numKeys-pos);
+        System.arraycopy(children, pos + 1, children, pos + 2, numKeys - pos);
 
         // Insert new values
         keys[pos] = key;
@@ -232,10 +202,108 @@ public class BPlusTree {
     }
 
 
-    private String deleteFromLeafNode(Integer key, LeafNode node,
-                                      Deque<InnerNode> parents) {
-        // TODO: delete value from leaf node (and propagate changes up)
+    /***
+     * Stealing and merging during deletion
+     * When a node has fewer than capacity/2 keys after deletion, restore balance in this order:
+     *
+     * Try to steal from left sibling
+     * Try to steal from right sibling
+     * Try to merge with right sibling
+     * Merge with left sibling
+     * Important: Your solution only needs to support deletion in B+ trees with height ≤ 2 (as defined in lecture). Taller trees may require key rotations after deletion, which you do not need to implement.
+     *
+     * Note: Siblings are nodes that share a common parent node.
+     *
+     * Deletion Algorithm Details
+     * After deleting key i from node N with capacity n:
+     *
+     * If the node has fewer than n/2 keys, it is underfilled (remember, n is even).
+     * Stealing from siblings:
+     *
+     * From left sibling: Replace the parent key with the moved key.
+     * From right sibling: If the parent key ≤ the moved key, replace the parent key with the smallest key in the right sibling.
+     * Merging with siblings:
+     *
+     * With right sibling: Remove the appropriate key from the parent node to maintain B+ tree properties.
+     * With left sibling: Remove the appropriate key from the parent node to maintain B+ tree properties.
+     */
+    private String deleteFromLeafNode(Integer key, LeafNode node, Deque<InnerNode> parents) {
+        Integer[] keysInNode = node.getKeys();
+        String[] valuesInNode = node.getValues();
+
+        int numKeys = Arrays.asList(keysInNode).indexOf(null);
+        int posToRemove = Arrays.asList(keysInNode).indexOf(key);
+
+        // If key doesn't exist in the leaf, do nothing and return null
+        if (posToRemove == -1) {
+            return null;
+        }
+
+        final String valueToRemove = valuesInNode[posToRemove];
+
+        // Delete key from node
+        keysInNode[posToRemove] = null;
+        valuesInNode[posToRemove] = null;
+        numKeys -= 1;
+
+        // Shift keys and values by one spot if the removed key wasn't at the end
+        if (posToRemove + 1 < capacity) {
+            System.arraycopy(keysInNode, posToRemove + 1, keysInNode, posToRemove, capacity-posToRemove-1);
+            System.arraycopy(valuesInNode, posToRemove + 1, valuesInNode, posToRemove, capacity-posToRemove-1);
+        }
+
+        // Check if the leaf is too empty now
+        if (numKeys < capacity/2) {
+            InnerNode parent = parents.pop();
+            Node[] siblings = parent.getChildren();
+
+            int indexOfNode = Arrays.asList(siblings).indexOf(node);
+            int indexToSteal;
+            Integer[] keysInSibling;
+            String[] valuesInSibling;
+
+            // Try to steal from the left sibling first if it exists
+            LeafNode leftSibling = indexOfNode - 1 >= 0 ? (LeafNode) siblings[indexOfNode-1] : null;
+
+            if (leftSibling != null && canStillFromNode(leftSibling)) {
+                keysInSibling = leftSibling.getKeys();
+                valuesInSibling = leftSibling.getValues();
+
+                indexToSteal = Arrays.asList(keysInSibling).indexOf(null) -1;
+                Integer keyToSteal = keysInSibling[indexToSteal];
+                String valueToSteal = valuesInSibling[indexToSteal];
+
+                leftSibling.getKeys()[indexToSteal] = null;
+                leftSibling.getValues()[indexToSteal] = null;
+
+                insertAndSortArraysInLeafNode(keyToSteal, valueToSteal, node);
+                int indexInParent = Arrays.asList(siblings).indexOf(node)-1;
+                parent.getKeys()[indexInParent] = keyToSteal;
+
+                return valueToRemove;
+            }
+
+            // Try to steal from the right sibling
+
+            LeafNode rightSibling = indexOfNode + 1 < siblings.length ? (LeafNode) siblings[indexOfNode+1] : null;
+
+
+            // Try to steal from the right sibling
+            if (rightSibling != null && canStillFromNode(rightSibling)) {
+
+            }
+
+
+
+        }
+
+
         return null;
+    }
+
+    private boolean canStillFromNode(Node node) {
+        int numKeys = Arrays.asList(node.getKeys()).indexOf(null);
+        return numKeys - 1 >= capacity / 2;
     }
 
     ///// Public API
@@ -243,6 +311,7 @@ public class BPlusTree {
 
     /**
      * Lookup the value stored under the given key.
+     *
      * @return The stored value, or {null} if the key does not exist.
      */
     public String lookup(Integer key) {
@@ -261,6 +330,7 @@ public class BPlusTree {
 
     /**
      * Delete the key/value pair from the B+ tree.
+     *
      * @return The original value, or {null} if the key does not exist.
      */
     public String delete(Integer key) {
@@ -269,7 +339,7 @@ public class BPlusTree {
         return deleteFromLeafNode(key, leafNode, parents);
     }
 
-    ///// Leave these methods unchanged
+    /// // Leave these methods unchanged
 
     private int capacity = 0;
 
