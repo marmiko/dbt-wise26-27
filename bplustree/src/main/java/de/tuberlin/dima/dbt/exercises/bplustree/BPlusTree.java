@@ -163,7 +163,7 @@ public class BPlusTree {
     }
 
     private void insertAndSortArraysInLeafNode(Integer key, String value, Integer[] keys, String[] values) {
-        int numKeys = Arrays.asList(keys).indexOf(null);
+        int numKeys = countNonNullKeys(keys);
         int pos = 0;
 
         // Find a position where key should be inserted:
@@ -186,7 +186,7 @@ public class BPlusTree {
     }
 
     private void insertAndSortArrayInInnerNode(Integer key, Node child, Integer[] keys, Node[] children) {
-        int numKeys = Arrays.asList(keys).indexOf(null);
+        int numKeys = countNonNullKeys(keys);
         int pos = 0;
 
         // Find a position where key should be inserted:
@@ -199,6 +199,11 @@ public class BPlusTree {
         // Insert new values
         keys[pos] = key;
         children[pos + 1] = child;
+    }
+
+    private int countNonNullKeys(Integer[] keys) {
+        int n = Arrays.asList(keys).indexOf(null);
+        return n == -1 ? keys.length : n;
     }
 
 
@@ -231,7 +236,7 @@ public class BPlusTree {
         Integer[] keysInNode = node.getKeys();
         String[] valuesInNode = node.getValues();
 
-        int numKeys = Arrays.asList(keysInNode).indexOf(null);
+        int numKeys = countNonNullKeys(keysInNode);
         int posToRemove = Arrays.asList(keysInNode).indexOf(key);
 
         // If key doesn't exist in the leaf, do nothing and return null
@@ -241,19 +246,15 @@ public class BPlusTree {
 
         final String valueToRemove = valuesInNode[posToRemove];
 
-        // Delete key from node
-        keysInNode[posToRemove] = null;
-        valuesInNode[posToRemove] = null;
-        numKeys -= 1;
-
-        // Shift keys and values by one spot if the removed key wasn't at the end
-        if (posToRemove + 1 < capacity) {
-            System.arraycopy(keysInNode, posToRemove + 1, keysInNode, posToRemove, capacity-posToRemove-1);
-            System.arraycopy(valuesInNode, posToRemove + 1, valuesInNode, posToRemove, capacity-posToRemove-1);
-        }
+        // Delete the key and shift keys and values by one spot if the removed key wasn't at the end
+        System.arraycopy(keysInNode, posToRemove + 1, keysInNode, posToRemove, numKeys - posToRemove - 1);
+        System.arraycopy(valuesInNode, posToRemove + 1, valuesInNode, posToRemove, numKeys - posToRemove - 1);
+        keysInNode[numKeys - 1] = null;
+        valuesInNode[numKeys - 1] = null;
+        numKeys--;
 
         // Check if the leaf is too empty now
-        if (numKeys < capacity/2) {
+        if (numKeys < capacity / 2 && !parents.isEmpty()) {
             InnerNode parent = parents.pop();
             Node[] siblings = parent.getChildren();
 
@@ -263,13 +264,13 @@ public class BPlusTree {
             String[] valuesInSibling;
 
             // Try to steal from the left sibling first if it exists
-            LeafNode leftSibling = indexOfNode - 1 >= 0 ? (LeafNode) siblings[indexOfNode-1] : null;
+            LeafNode leftSibling = indexOfNode - 1 >= 0 ? (LeafNode) siblings[indexOfNode - 1] : null;
 
-            if (leftSibling != null && canStillFromNode(leftSibling)) {
+            if (leftSibling != null && canStealFromNode(leftSibling)) {
                 keysInSibling = leftSibling.getKeys();
                 valuesInSibling = leftSibling.getValues();
 
-                indexToSteal = Arrays.asList(keysInSibling).indexOf(null) -1;
+                indexToSteal = countNonNullKeys(keysInSibling) - 1;
                 Integer keyToSteal = keysInSibling[indexToSteal];
                 String valueToSteal = valuesInSibling[indexToSteal];
 
@@ -277,7 +278,7 @@ public class BPlusTree {
                 leftSibling.getValues()[indexToSteal] = null;
 
                 insertAndSortArraysInLeafNode(keyToSteal, valueToSteal, node);
-                int indexInParent = Arrays.asList(siblings).indexOf(node)-1;
+                int indexInParent = Arrays.asList(siblings).indexOf(node) - 1;
                 parent.getKeys()[indexInParent] = keyToSteal;
 
                 return valueToRemove;
@@ -285,24 +286,23 @@ public class BPlusTree {
 
             // Try to steal from the right sibling
 
-            LeafNode rightSibling = indexOfNode + 1 < siblings.length ? (LeafNode) siblings[indexOfNode+1] : null;
+            LeafNode rightSibling = indexOfNode + 1 < siblings.length ? (LeafNode) siblings[indexOfNode + 1] : null;
 
 
             // Try to steal from the right sibling
-            if (rightSibling != null && canStillFromNode(rightSibling)) {
+            if (rightSibling != null && canStealFromNode(rightSibling)) {
 
             }
-
 
 
         }
 
 
-        return null;
+        return valueToRemove;
     }
 
-    private boolean canStillFromNode(Node node) {
-        int numKeys = Arrays.asList(node.getKeys()).indexOf(null);
+    private boolean canStealFromNode(Node node) {
+        int numKeys = countNonNullKeys(node.getKeys());
         return numKeys - 1 >= capacity / 2;
     }
 
