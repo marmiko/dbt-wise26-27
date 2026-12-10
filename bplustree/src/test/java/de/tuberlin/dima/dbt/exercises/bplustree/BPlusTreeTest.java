@@ -140,6 +140,57 @@ public class BPlusTreeTest {
                       newLeaf(keys(5, 6, 7), values("e", "f", "g")))))));
     }
 
+    @Test
+    public void splitLeafAndFullParentRightmost() {
+        // given: root is full (4 keys, 5 children); the rightmost leaf is full
+        tree = newTree(newNode(keys(3, 5, 7, 9),
+                nodes(newLeaf(keys(1, 2), values("a", "b")),
+                        newLeaf(keys(3, 4), values("c", "d")),
+                        newLeaf(keys(5, 6), values("e", "f")),
+                        newLeaf(keys(7, 8), values("g", "h")),
+                        newLeaf(keys(9, 10, 11, 12), values("i", "j", "k", "l")))));
+        // when
+        tree.insert(13, "m");
+        // then: the leaf splits (11 goes up), the root overflows and splits (7 moves up to a new root)
+        assertThat(tree, isTree(newTree(newNode(keys(7), nodes(
+                newNode(keys(3, 5), nodes(
+                        newLeaf(keys(1, 2), values("a", "b")),
+                        newLeaf(keys(3, 4), values("c", "d")),
+                        newLeaf(keys(5, 6), values("e", "f")))),
+                newNode(keys(9, 11), nodes(
+                        newLeaf(keys(7, 8), values("g", "h")),
+                        newLeaf(keys(9, 10), values("i", "j")),
+                        newLeaf(keys(11, 12, 13), values("k", "l", "m")))))))));
+    }
+
+    @Test
+    public void splitLeafAndFullParentMiddleChild() {
+        // given: root is full; the second leaf is full
+        tree = newTree(newNode(keys(10, 20, 30, 40),
+                nodes(newLeaf(keys(1, 2), values("a", "b")),
+                        newLeaf(keys(10, 11, 12, 13), values("k10", "k11", "k12", "k13")),
+                        newLeaf(keys(20, 21), values("k20", "k21")),
+                        newLeaf(keys(30, 31), values("k30", "k31")),
+                        newLeaf(keys(40, 41), values("k40", "k41")))));
+        // when
+        tree.insert(14, "k14");
+        // then: the leaf splits (12 goes up next to 10), the root overflows to [10, 12, 20, 30, 40],
+        // and 20 moves up to a new root
+        assertThat(tree, isTree(newTree(newNode(keys(20), nodes(
+                newNode(keys(10, 12), nodes(
+                        newLeaf(keys(1, 2), values("a", "b")),
+                        newLeaf(keys(10, 11), values("k10", "k11")),
+                        newLeaf(keys(12, 13, 14), values("k12", "k13", "k14")))),
+                newNode(keys(30, 40), nodes(
+                        newLeaf(keys(20, 21), values("k20", "k21")),
+                        newLeaf(keys(30, 31), values("k30", "k31")),
+                        newLeaf(keys(40, 41), values("k40", "k41")))))))));
+        // the new tree must still route lookups correctly
+        assertThat(tree.lookup(14), is("k14"));
+        assertThat(tree.lookup(20), is("k20"));
+        assertThat(tree.lookup(1), is("a"));
+    }
+
     ///// Deletion tests
 
     @Test
